@@ -46,6 +46,21 @@ class CategoryDisplayNameTest {
             .copy(name = "Ăn uống gia đình")))
     }
 
+    @Test fun unknownDefaultKeyUsesNeutralLabelButNeverHidesCustomName() {
+        val unknown = category("spend_legacy_unknown")
+        assertEquals("Danh mục không xác định",
+            label(checkNotNull(defaultCategoryNameResId(unknown)), "vi"))
+        assertNull(defaultCategoryNameResId(unknown.copy(name = "Ăn sáng")))
+        assertNull(defaultCategoryNameResId(unknown.copy(isDefault = false)))
+    }
+
+    @Test fun legacyCloudRowWithoutDefaultFlagStillResolvesOnlyKnownUntouchedKeys() {
+        val legacy = category(CategoryStableId.SPEND_FOOD).copy(isDefault = false)
+        assertEquals("Ăn uống", label(checkNotNull(defaultCategoryNameResId(legacy)), "vi"))
+        assertNull(defaultCategoryNameResId(legacy.copy(name = "Ăn sáng")))
+        assertNull(defaultCategoryNameResId(category("spend_unknown").copy(isDefault = false)))
+    }
+
     private fun label(resId: Int, locale: String): String {
         val context = RuntimeEnvironment.getApplication()
         val config = Configuration(context.resources.configuration).apply {

@@ -1,6 +1,7 @@
 package com.example.moneymatev2.data.repository
 
 import android.app.Application
+import com.example.moneymatev2.R
 import androidx.room.Room
 import com.example.moneymatev2.data.local.AppDatabase
 import com.example.moneymatev2.data.local.CategoryStableId
@@ -9,6 +10,7 @@ import com.example.moneymatev2.data.local.entity.*
 import com.example.moneymatev2.data.remote.sync.*
 import com.example.moneymatev2.domain.repository.AuthRepository
 import com.example.moneymatev2.ui.item.CategoryIconMap
+import com.example.moneymatev2.ui.item.defaultCategoryNameResId
 import com.google.android.gms.tasks.Tasks
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestore
@@ -172,10 +174,16 @@ class DefaultCategorySeedingTest {
         `when`(archivedGift.data).thenReturn(mapOf("name" to "Gifts", "stableId" to CategoryStableId.SPEND_GIFT,
             "type" to "EXPENSE", "iconKey" to "ic_cat_shop_gift", "isDefault" to true,
             "isArchived" to true, "updatedAt" to 201L))
+        val legacyFood = mock(DocumentSnapshot::class.java, RETURNS_DEEP_STUBS)
+        `when`(legacyFood.id).thenReturn("remote-legacy-food")
+        `when`(legacyFood.reference.path).thenReturn("users/$uid/categories/remote-legacy-food")
+        `when`(legacyFood.data).thenReturn(mapOf("name" to CategoryStableId.SPEND_FOOD,
+            "stableId" to CategoryStableId.SPEND_FOOD, "type" to "EXPENSE",
+            "iconKey" to "ic_food", "updatedAt" to 202L)) // old cloud row has no isDefault
         for (collection in listOf("categories", "transactions", "budgets", "reminders", "recurring_transactions")) {
             val snapshot = mock(QuerySnapshot::class.java)
             `when`(snapshot.documents).thenReturn(if (collection == "categories")
-                listOf(document, archivedGift) else emptyList())
+                listOf(document, archivedGift, legacyFood) else emptyList())
             `when`(firestore.collection("users").document(uid).collection(collection).get(Source.SERVER))
                 .thenReturn(Tasks.forResult(snapshot))
         }
@@ -191,6 +199,10 @@ class DefaultCategorySeedingTest {
         assertEquals(1, health.size)
         assertEquals("remote-health-id", health.single().localId)
         assertEquals(8, db.categoryDao().getAllCategoriesOnce(uid).size)
+        val food = checkNotNull(repository.getCategory(uid, "remote-legacy-food"))
+        assertEquals(CategoryStableId.SPEND_FOOD, food.name)
+        assertFalse(food.isDefault)
+        assertEquals(R.string.statistics_default_food, defaultCategoryNameResId(food))
         val gift = db.categoryDao().getAllCategoriesOnce(uid)
             .single { it.stableId == CategoryStableId.SPEND_GIFT }
         assertEquals("remote-archived-gift", gift.localId)

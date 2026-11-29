@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.moneymatev2.core.util.CategoryColorPalette
 import com.example.moneymatev2.data.local.entity.TransactionType
 import com.example.moneymatev2.domain.model.AppResult
+import com.example.moneymatev2.domain.model.CategoryModel
 import com.example.moneymatev2.domain.model.TransactionError
 import com.example.moneymatev2.domain.usecase.category.CreateCategoryUseCase
 import com.example.moneymatev2.domain.usecase.category.EditCategoryUseCase
@@ -33,6 +34,8 @@ data class AddCategoryFormState(
     val selectedIconKey: String = CategoryIconMap.allKeys().first(),
     val isSaving: Boolean = false,
     val editingCategoryId: String? = null,
+    val originalCategory: CategoryModel? = null,
+    val isNameEdited: Boolean = false,
     val isLoading: Boolean = false,
     val loadFailed: Boolean = false
 )
@@ -71,7 +74,8 @@ class AddCategoryViewModel @Inject constructor(
                         _formState.value = if (category != null && !category.isArchived && !category.isMissing)
                             AddCategoryFormState(userId = userId, name = category.name,
                                 type = category.type, selectedColorHex = category.colorHex,
-                                selectedIconKey = category.iconKey, editingCategoryId = category.id)
+                                selectedIconKey = category.iconKey, editingCategoryId = category.id,
+                                originalCategory = category)
                         else AddCategoryFormState(userId = userId, loadFailed = true)
                     } catch (e: CancellationException) {
                         throw e
@@ -96,7 +100,7 @@ class AddCategoryViewModel @Inject constructor(
 
     fun onNameChange(name: String, userId: String?){
         if (!ownsForm(userId)) return
-        _formState.value = _formState.value.copy(name = name)
+        _formState.value = _formState.value.copy(name = name, isNameEdited = true)
     }
 
     fun onTypeChange(type: TransactionType, userId: String?){

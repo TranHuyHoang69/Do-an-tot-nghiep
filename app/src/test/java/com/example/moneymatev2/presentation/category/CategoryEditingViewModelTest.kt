@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import com.example.moneymatev2.R
+import com.example.moneymatev2.data.local.CategoryStableId
 import com.example.moneymatev2.data.local.entity.TransactionType
 import com.example.moneymatev2.domain.model.CategoryModel
 import com.example.moneymatev2.domain.model.TransactionError
@@ -13,6 +14,7 @@ import com.example.moneymatev2.domain.repository.AuthRepository
 import com.example.moneymatev2.domain.repository.CategoryRepository
 import com.example.moneymatev2.domain.usecase.category.CreateCategoryUseCase
 import com.example.moneymatev2.domain.usecase.category.EditCategoryUseCase
+import com.example.moneymatev2.ui.item.defaultCategoryNameResId
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -77,6 +79,45 @@ class CategoryEditingViewModelTest {
         verify(categories).updateCategory(category.copy(name = "Changed"))
         verify(categories, never()).createCategory(anyCategory(), eq("a") ?: "a")
         assertEquals(AddCategoryEvent.SaveSuccessfully, vm.events.receive())
+    }
+
+    @Test fun seededDefaultEditorShowsVietnameseAndColorOnlySavePreservesStoredNameAndId() = runTest(dispatcher) {
+        val seeded = category.copy(stableId = CategoryStableId.SPEND_FOOD,
+            name = CategoryStableId.SPEND_FOOD, type = TransactionType.EXPENSE, isDefault = true)
+        `when`(categories.getCategory("a", category.id)).thenReturn(seeded)
+        val vm = viewModel()
+        advanceUntilIdle()
+        val state = vm.formState.value
+        val app = RuntimeEnvironment.getApplication()
+        val vi = app.createConfigurationContext(Configuration(app.resources.configuration).apply {
+            setLocale(Locale.forLanguageTag("vi"))
+        })
+        val vietnamese = vi.getString(
+            checkNotNull(defaultCategoryNameResId(checkNotNull(state.originalCategory))))
+        assertEquals("Ăn uống", categoryEditorName(state, vietnamese))
+        assertEquals(CategoryStableId.SPEND_FOOD, state.name)
+        vm.onColorChange("#2196F3", "a")
+        assertEquals("Ăn uống", categoryEditorName(vm.formState.value, vietnamese))
+        vm.save("a")
+        advanceUntilIdle()
+        verify(categories).updateCategory(seeded.copy(colorHex = "#2196F3"))
+    }
+
+    @Test fun editedDefaultAndPersonalNamesStayExactlyAsUserEntered() = runTest(dispatcher) {
+        val seeded = category.copy(stableId = CategoryStableId.SPEND_FOOD,
+            name = CategoryStableId.SPEND_FOOD, type = TransactionType.EXPENSE, isDefault = true)
+        `when`(categories.getCategory("a", category.id)).thenReturn(seeded)
+        val vm = viewModel()
+        advanceUntilIdle()
+        vm.onNameChange("Ăn sáng", "a")
+        assertEquals("Ăn sáng", categoryEditorName(vm.formState.value, "Ăn uống"))
+        vm.save("a")
+        advanceUntilIdle()
+        verify(categories).updateCategory(seeded.copy(name = "Ăn sáng"))
+
+        val personal = seeded.copy(stableId = null, name = "Ăn sáng", isDefault = false)
+        assertEquals("Ăn sáng", categoryEditorName(AddCategoryFormState(
+            name = personal.name, originalCategory = personal), personal.name))
     }
 
     @Test fun saveFailureKeepsFormAndNeverEmitsSuccessThenRetryWorks() = runTest(dispatcher) {

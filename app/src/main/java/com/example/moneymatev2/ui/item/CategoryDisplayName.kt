@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.example.moneymatev2.R
 import com.example.moneymatev2.data.local.CategoryStableId
+import com.example.moneymatev2.data.local.ProtectedDefaultCategory
 import com.example.moneymatev2.domain.model.CategoryModel
 
 /** Translate only untouched default names. Custom category names stay exactly as stored. */
@@ -14,7 +15,11 @@ fun categoryDisplayName(category: CategoryModel): String {
 }
 
 internal fun defaultCategoryNameResId(category: CategoryModel): Int? {
-    if (!category.isDefault || !usesDefaultName(category)) return null
+    // Older cloud documents can lack isDefault. The exact protected stable ID and
+    // an untouched technical name still identify a built-in row safely for display.
+    val legacyDefaultKey = category.stableId in ProtectedDefaultCategory.stableIds &&
+        category.name == category.stableId
+    if ((!category.isDefault && !legacyDefaultKey) || !usesDefaultName(category)) return null
     return when (category.stableId) {
         CategoryStableId.SPEND_FOOD -> R.string.statistics_default_food
         CategoryStableId.SPEND_SHOPPING -> R.string.statistics_default_shopping
@@ -24,7 +29,9 @@ internal fun defaultCategoryNameResId(category: CategoryModel): Int? {
         CategoryStableId.SPEND_ENTERTAINMENT -> R.string.statistics_default_entertainment
         CategoryStableId.SPEND_OTHER -> R.string.statistics_default_other
         CategoryStableId.INCOME_SALARY -> R.string.statistics_default_salary
-        else -> null
+        // An unknown default key has no trustworthy localized name. Show a neutral
+        // label only when the stored name is the key itself; preserve real names.
+        else -> if (category.name == category.stableId) R.string.recurring_unknown_category else null
     }
 }
 

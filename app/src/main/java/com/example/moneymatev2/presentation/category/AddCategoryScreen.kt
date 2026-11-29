@@ -32,6 +32,7 @@ import com.example.moneymatev2.R
 import com.example.moneymatev2.data.local.entity.TransactionType
 import com.example.moneymatev2.presentation.theme.AppTopBarColor
 import com.example.moneymatev2.ui.item.CategoryIconMap
+import com.example.moneymatev2.ui.item.categoryDisplayName
 import com.example.moneymatev2.ui.item.rememberCategoryIcon
 import kotlinx.coroutines.flow.receiveAsFlow
 
@@ -97,7 +98,8 @@ fun AddCategoryScreen(
                 item(span = { GridItemSpan(maxLineSpan) }, key = "input_field") {
                     Column {
                         OutlinedTextField(
-                            value = state.name,
+                            value = categoryEditorName(state,
+                                state.originalCategory?.let { categoryDisplayName(it) }),
                             onValueChange = { viewModel.onNameChange(it, ownerId) },
                             label = { Text(text = stringResource(StringRes.category_name)) },
                             enabled = canEdit,
@@ -236,6 +238,9 @@ fun AddCategoryScreen(
         }
     }
 }
+
+internal fun categoryEditorName(state: AddCategoryFormState, originalDisplayName: String?): String =
+    if (state.isNameEdited) state.name else originalDisplayName ?: state.name
 
 @Composable
 private fun IconItem(
